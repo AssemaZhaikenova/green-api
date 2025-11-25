@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>GREEN-API тест</title>
+
+<style>
+    body {
+        font-family: Arial, sans-serif;
+        background: #fff;
+        padding: 20px;
+    }
+
+    .wrapper {
+        display: flex;
+        gap: 40px; /* расстояние между колонками */
+        align-items: flex-start;
+    }
+
+    /* ЛЕВАЯ КОЛОНКА */
+    .left-panel {
+        width: 240px;
+        display: flex;
+        flex-direction: column;
+        gap: 18px; /* увеличенное расстояние между элементами */
+    }
+
+    .left-panel input {
+        padding: 10px;
+        border: 1px solid #aaa;
+        border-radius: 5px;
+    }
+
+    .left-panel button {
+        padding: 10px;
+        border: 1px solid #999;
+        background: #f5f5f5;
+        border-radius: 5px;
+        cursor: pointer;
+        text-align: center; /* ТЕКСТ ПО ЦЕНТРУ */
+        font-size: 14px;
+    }
+
+    .left-panel button:hover {
+        background: #eaeaea;
+    }
+
+    /* ПРАВАЯ КОЛОНКА — УЗКАЯ */
+    .response-block {
+        width: 360px;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .response-block label {
+        margin-bottom: 8px;
+        font-weight: bold;
+    }
+
+    #response {
+        width: 100%;
+        height: 530px;
+        border: 1px solid #aaa;
+        border-radius: 5px;
+        padding: 10px;
+        resize: none;
+        font-family: monospace;
+        font-size: 14px;
+    }
+</style>
+</head>
+
+<body>
+
+<div class="wrapper">
+
+    <!-- ЛЕВАЯ ПАНЕЛЬ -->
+    <div class="left-panel">
+        <input id="idInstance" placeholder="idInstance">
+        <input id="apiTokenInstance" placeholder="ApiTokenInstance">
+
+        <button onclick="getSettings()">getSettings</button>
+        <button onclick="getStateInstance()">getStateInstance</button>
+
+        <input id="phone" placeholder="77771234567">
+        <input id="message" placeholder="Hello World!">
+
+        <button onclick="sendMessage()">sendMessage</button>
+
+        <input id="fileUrl" placeholder="https://site.com/file.png">
+        <button onclick="sendFileByUrl()">sendFileByUrl</button>
+    </div>
+
+    <!-- ПРАВАЯ ПАНЕЛЬ -->
+    <div class="response-block">
+        <label>Ответ:</label>
+        <textarea id="response" readonly></textarea>
+        <div class="response-controls">
+            <button onclick="clearResponse()">Очистить</button>
+        </div>
+    </div>
+
+</div>
+
+<script>
+function apiBase() {
+    const id = document.getElementById("idInstance").value.trim();
+    const token = document.getElementById("apiTokenInstance").value.trim();
+    if (!id || !token) {
+        showResponse({error: 'Заполните idInstance и ApiTokenInstance прежде чем делать запросы.'});
+        return null;
+    }
+    return `https://api.green-api.com/waInstance${id}/${token}/`;
+}
+
+function showResponse(data) {
+    document.getElementById("response").value = JSON.stringify(data, null, 4);
+}
+
+function clearResponse() {
+    document.getElementById("response").value = "";
+}
+
+function abortableFetch(url, options={}, timeout=10000) {
+    const controller = new AbortController();
+    const signal = controller.signal;
+    const t = setTimeout(() => controller.abort(), timeout);
+    return fetch(url, {...options, signal}).finally(() => clearTimeout(t));
+}
+
+function handleFetchResponse(r) {
+    return r.text().then(text => {
+        let data = null;
+        try { data = text ? JSON.parse(text) : null; } catch(e) { data = text; }
+        if (!r.ok) {
+            const errMsg = data && data.error ? data.error : `${r.status} ${r.statusText}`;
+            throw new Error(errMsg);
+        }
+        return data;
+    });
+}
+
+function getSettings() {
+    const base = apiBase();
+    if (!base) return;
+    abortableFetch(base + "getSettings")
+        .then(handleFetchResponse)
+        .then(showResponse)
+        .catch(e => showResponse({error: e.toString()}));
+}
+
+function getStateInstance() {
+    const base = apiBase();
+    if (!base) return;
+    abortableFetch(base + "getStateInstance")
+        .then(handleFetchResponse)
+        .then(showResponse)
+        .catch(e => showResponse({error: e.toString()}));
+}
+
+function sendMessage() {
+    const phone = document.getElementById("phone").value.trim();
+    const message = document.getElementById("message").value.trim();
+    const base = apiBase();
+    if (!base) return;
+    abortableFetch(base + "sendMessage", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+            chatId: phone + "@c.us",
+            message: message
+        })
+    })
+        .then(handleFetchResponse)
+        .then(showResponse)
+        .catch(e => showResponse({error: e.toString()}));
+}
+
+function sendFileByUrl() {
+    const phone = document.getElementById("phone").value.trim();
+    const url = document.getElementById("fileUrl").value.trim();
+    const base = apiBase();
+    if (!base) return;
+    abortableFetch(base + "sendFileByUrl", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+            chatId: phone + "@c.us",
+            urlFile: url,
+            fileName: url.split("/").pop()
+        })
+    })
+        .then(handleFetchResponse)
+        .then(showResponse)
+        .catch(e => showResponse({error: e.toString()}));
+}
+</script>
+
+</body>
+</html>
+`
